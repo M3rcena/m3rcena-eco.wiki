@@ -39,6 +39,7 @@
 
 ### 🌉 Cross-Platform Gateway
 * **[Dashboard Bridge Integration](Bridge-Integration)**
+* **[Weky Minigames Integration](Weky-Integration)**
 * **[Complete REST API Reference](Bridge-Integration#complete-rest-api-route-reference-apieco)**
 * **[Scoped Audio Cues Table](Bridge-Integration#scoped-audio-cues-dispatched-to-dashboard)**
 

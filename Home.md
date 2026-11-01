@@ -34,6 +34,7 @@ Welcome to the official documentation for **`@m3rcena/eco`** — the ultimate en
 | 🎰 **[Next-Gen Casino Suite](Casino-Suite)** | Discord Components V2 Blackjack, Roulette, Slots, Crash, Coinflip, and Dice. |
 | 📈 **[Stocks, Heists & Pets](Stocks-Heists-and-Pets)** | Simulated stock exchange, candlestick chart generator, multiplayer bank heists, pets, and crates. |
 | 🌉 **[Dashboard Bridge Integration](Bridge-Integration)** | Connecting `@m3rcena/eco` to `@m3rcena/bridge` and web dashboards. |
+| 🎮 **[Weky Minigames Integration](Weky-Integration)** | Automated payouts, win streaks, PvP coin wagers, and tournament prizes with `@m3rcena/weky`. |
 
 ---
 
