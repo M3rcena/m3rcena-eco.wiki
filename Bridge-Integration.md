@@ -4,31 +4,49 @@ This guide explains how to connect `@m3rcena/eco` to `@m3rcena/bridge` to power 
 
 ---
 
-## 🚀 Mounting `EcoBridgeRouter`
+## 🚀 Unified Connection Patterns
 
-`@m3rcena/eco` exports a dedicated `EcoBridgeRouter` that mounts cleanly into the Bridge controller with one line of code:
+`@m3rcena/eco` connects seamlessly with `@m3rcena/bridge` using the exact same developer patterns as all other `@m3rcena` packages:
 
+### Pattern A: Constructor Injection (Recommended)
+Pass `bridge` directly into `EcoManager`:
 ```typescript
 import { M3rcenaBridge, BridgeServer } from "@m3rcena/bridge";
-import { EcoManager, EcoBridgeRouter } from "@m3rcena/eco";
+import { EcoManager } from "@m3rcena/eco";
 
-// 1. Initialize Eco Manager
+// 1. Initialize Bridge
+export const bridge = new M3rcenaBridge();
+
+// 2. Initialize Eco Manager with Bridge connection
 export const eco = new EcoManager({
+  bridge,
   currencySymbol: "🪙",
   startingBalance: 1000,
 });
 
-// 2. Initialize Bridge
-export const bridge = new M3rcenaBridge();
-
-// 3. Mount Eco Router into Bridge
-bridge.mountPackage(new EcoBridgeRouter(eco));
-
-// 4. Start Gateway Server
+// 3. Start Gateway Server
 const server = new BridgeServer(bridge, { port: 4000 });
 await server.start();
 
 console.log("🌉 Eco REST and WebSocket routes mounted at http://localhost:4000/api/eco");
+```
+
+### Pattern B: Fluent Bridge Chaining (`bridge.use`)
+Mount the `eco` instance directly into the bridge with zero router boilerplate:
+```typescript
+import { M3rcenaBridge } from "@m3rcena/bridge";
+import { EcoManager } from "@m3rcena/eco";
+
+const bridge = new M3rcenaBridge();
+const eco = new EcoManager();
+
+// Mount directly!
+bridge.use(eco);
+```
+
+### Pattern C: Explicit Method Handshake
+```typescript
+eco.connectBridge(bridge);
 ```
 
 ---
