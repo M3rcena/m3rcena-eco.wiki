@@ -80,41 +80,77 @@ export interface EcoStorage {
 }
 ```
 
-### 1. Built-in `MemoryStorageAdapter` (Default)
-Ideal for testing or ephemeral instances. Sub-millisecond performance.
-
-### 2. Built-in `JsonFileStorageAdapter`
-Persists state safely to disk in a human-readable JSON database with atomic writes:
+### 1. Built-in Native SQLite (`node:sqlite`) (Zero-Dependency)
+Node.js 22+ native SQLite engine with WAL mode and indexing:
 ```typescript
-import { EcoManager, JsonFileStorageAdapter } from "@m3rcena/eco";
+import { EcoManager } from "@m3rcena/eco";
 
 const eco = new EcoManager({
-  storage: new JsonFileStorageAdapter("./data/economy.json"),
+  database: "sqlite", // Creates ./eco.sqlite automatically
+  // Or with custom path:
+  database: {
+    type: "sqlite",
+    path: "./data/economy.sqlite",
+  },
 });
 ```
 
-### 3. Custom Database Adapter (PostgreSQL, SQLite, Prisma, MongoDB)
-Implement `EcoStorage` with your preferred ORM:
+### 2. Built-in Prisma ORM Integration (`PrismaEcoStorage`)
+Pass your existing `PrismaClient` instance. If your database hasn't compiled models yet, `@m3rcena/eco` automatically creates the tables and executes queries seamlessly:
 ```typescript
-import { EcoStorage, EcoUserData } from "@m3rcena/eco";
+import { PrismaClient } from "@prisma/client";
+import { EcoManager, applyPrismaEcoModel } from "@m3rcena/eco";
 
-export class PrismaEcoStorage implements EcoStorage {
-  constructor(private prisma: any) {}
+const prisma = new PrismaClient();
 
-  async getUser(userId: string): Promise<EcoUserData | null> {
-    const record = await this.prisma.economyAccount.findUnique({ where: { userId } });
-    return record ? JSON.parse(record.data) : null;
-  }
+// Optional: Programmatically append EcoAccount model to your schema.prisma
+applyPrismaEcoModel();
 
-  async setUser(userId: string, data: EcoUserData): Promise<void> {
-    await this.prisma.economyAccount.upsert({
-      where: { userId },
-      update: { data: JSON.stringify(data), updatedAt: new Date() },
-      create: { userId, data: JSON.stringify(data) },
-    });
-  }
+const eco = new EcoManager({
+  database: {
+    type: "prisma",
+    client: prisma,
+    autoMigrate: true, // Auto-creates table if not already migrated
+  },
+});
+```
 
-  // ... implement updateUser, getAllUsers, deleteUser
+#### Prisma Schema Snippet:
+```prisma
+model EcoAccount {
+  userId    String
+  guildId   String   @default("")
+  wallet    Float    @default(0)
+  bank      Float    @default(0)
+  level     Int      @default(1)
+  data      String   // Complete JSON payload of account state
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, guildId])
+  @@index([guildId])
+}
+```
+
+### 3. Built-in `JsonEcoStorage`
+Persists state safely to disk in a human-readable JSON database with atomic writes:
+```typescript
+import { EcoManager, JsonEcoStorage } from "@m3rcena/eco";
+
+const eco = new EcoManager({
+  database: "json", // or storage: new JsonEcoStorage("./data/economy.json")
+});
+```
+
+### 4. Custom Database Adapter (PostgreSQL, MongoDB)
+Implement `EcoStorageAdapter` with your preferred database:
+```typescript
+import { EcoStorageAdapter, UserAccount } from "@m3rcena/eco";
+
+export class CustomMongoStorage implements EcoStorageAdapter {
+  async getAccount(userId: string, guildId?: string): Promise<UserAccount | null> { /* ... */ }
+  async saveAccount(account: UserAccount): Promise<void> { /* ... */ }
+  async getTopAccounts(sortBy: "netWorth" | "wallet" | "bank" | "level", limit?: number, guildId?: string): Promise<UserAccount[]> { /* ... */ }
+  async getAllAccounts(guildId?: string): Promise<UserAccount[]> { /* ... */ }
 }
 ```
 
