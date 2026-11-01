@@ -1,190 +1,92 @@
-# 🌉 Connecting @m3rcena/eco to the Dashboard Bridge
+# 🌉 Dashboard Bridge Integration
 
-This guide explains how to connect `@m3rcena/eco` to `@m3rcena/bridge` to power real-time web dashboards, headless banking operations, and canvas card generation.
+This guide details how **`@m3rcena/eco`** connects with **`@m3rcena/bridge`** to power real-time web dashboards, headless banking operations, and canvas card generation.
 
 ---
 
 ## 🚀 Unified Connection Patterns
 
-`@m3rcena/eco` connects seamlessly with `@m3rcena/bridge` using the exact same developer patterns as all other `@m3rcena` packages:
+Connecting `@m3rcena/eco` to `@m3rcena/bridge` is done in one line:
 
 ### Pattern A: Constructor Injection (Recommended)
-Pass `bridge` directly into `EcoManager`:
-```typescript
-import { M3rcenaBridge, BridgeServer } from "@m3rcena/bridge";
-import { EcoManager } from "@m3rcena/eco";
-
-// 1. Initialize Bridge
-export const bridge = new M3rcenaBridge();
-
-// 2. Initialize Eco Manager with Bridge connection
-export const eco = new EcoManager({
-  bridge,
-  currencySymbol: "🪙",
-  startingBalance: 1000,
-});
-
-// 3. Start Gateway Server
-const server = new BridgeServer(bridge, { port: 4000 });
-await server.start();
-
-console.log("🌉 Eco REST and WebSocket routes mounted at http://localhost:4000/api/eco");
-```
-
-### Pattern B: Fluent Bridge Chaining (`bridge.use`)
-Mount the `eco` instance directly into the bridge with zero router boilerplate:
 ```typescript
 import { M3rcenaBridge } from "@m3rcena/bridge";
 import { EcoManager } from "@m3rcena/eco";
 
-const bridge = new M3rcenaBridge();
-const eco = new EcoManager();
-
-// Mount directly!
-bridge.use(eco);
-```
-
-### Pattern C: Explicit Method Handshake
-```typescript
-eco.connectBridge(bridge);
-```
-
----
-
-## 📬 Exposed REST Endpoints (`/api/eco`)
-
-Once mounted, the Bridge gateway handles requests targeting `/api/eco/*`:
-
-### 1. User Economic Profile
-* **Endpoint**: `GET /api/eco/profile/:userId`
-* **Response**:
-```json
-{
-  "userId": "102794864",
-  "wallet": 14500,
-  "bank": 250000,
-  "netWorth": 264500,
-  "creditScore": 745,
-  "creditRating": "Very Good",
-  "vault": {
-    "tier": 3,
-    "name": "Gold Vault",
-    "capacity": 1000000,
-    "dailyInterestRate": 0.005
-  },
-  "job": {
-    "title": "Managing Director",
-    "tier": 5,
-    "hourlyWage": 1800
-  },
-  "activeLoans": [],
-  "pendingBillsCount": 1
-}
-```
-
----
-
-### 2. Upgrade Bank Vault
-* **Endpoint**: `POST /api/eco/vault/upgrade`
-* **Request Body**:
-```json
-{
-  "userId": "102794864"
-}
-```
-* **Response**:
-```json
-{
-  "success": true,
-  "newTier": 4,
-  "name": "Platinum Vault",
-  "newCapacity": 5000000,
-  "cost": 250000
-}
-```
-
----
-
-### 3. Apply for Bank Loan
-* **Endpoint**: `POST /api/eco/loan/apply`
-* **Request Body**:
-```json
-{
-  "userId": "102794864",
-  "tier": "Business",
-  "amount": 50000
-}
-```
-* **Response**:
-```json
-{
-  "success": true,
-  "loanId": "loan_84712",
-  "principal": 50000,
-  "interestRate": 0.08,
-  "totalDue": 54000,
-  "dueDate": 1763193600000
-}
-```
-
----
-
-### 4. Headless Casino Round
-* **Endpoint**: `POST /api/eco/casino/play`
-* **Request Body**:
-```json
-{
-  "userId": "102794864",
-  "game": "slots",
-  "bet": 500
-}
-```
-* **Response**:
-```json
-{
-  "success": true,
-  "game": "slots",
-  "reels": ["🍒", "🍒", "🍒"],
-  "won": true,
-  "payout": 2500,
-  "multiplier": 5
-}
-```
-
----
-
-### 5. On-Demand Debit Card Canvas Image
-* **Endpoint**: `GET /api/eco/cards/bank-card?userId=102794864`
-* **Content-Type**: `image/png`
-* **Returns**: A high-resolution, custom-styled metallic bank debit card displaying the user's name, avatar, account number, credit score, and vault tier badge. Perfect for embedding directly in web dashboards:
-```html
-<img src="http://localhost:4000/api/eco/cards/bank-card?userId=102794864" alt="Bank Card" />
-```
-
----
-
-### 6. Stock Market Candlestick Chart
-* **Endpoint**: `GET /api/eco/cards/candlestick?ticker=APEX`
-* **Content-Type**: `image/png`
-* **Returns**: A real-time OHLC candlestick financial chart rendered with `@napi-rs/canvas`.
-
----
-
-## ⚡ WebSocket Real-Time Synchronization
-
-Whenever a player makes a transaction (in Discord or from the dashboard), `@m3rcena/eco` notifies the Bridge to broadcast updates:
-
-```typescript
-// Listening on the dashboard frontend
-import { BridgeClient } from "@m3rcena/bridge/client";
-
-const client = new BridgeClient({ url: "ws://localhost:4000/bridge" });
-
-client.on("notification", (notif) => {
-  if (notif.module === "eco") {
-    console.log("Financial Alert:", notif.title, notif.message);
-  }
+export const bridge = new M3rcenaBridge();
+export const eco = new EcoManager({
+  bridge,
+  database: "sqlite",
 });
 ```
 
-Web developers can now construct completely custom frontend UI themes, charts, and animations while the Bridge and `@m3rcena/eco` guarantee financial integrity and anti-exploit enforcement!
+### Pattern B: Fluent Chaining (`bridge.use`)
+```typescript
+export const bridge = new M3rcenaBridge();
+export const eco = new EcoManager();
+
+bridge.use(eco);
+```
+
+Both patterns automatically register the `/api/eco` gateway routes and establish the bidirectional state synchronization handshake.
+
+---
+
+## 📡 Complete REST API Route Reference (`/api/eco/*`)
+
+When mounted on `@m3rcena/bridge`, the economy engine automatically exposes the following REST routes:
+
+| Method | Endpoint | Description | Query / Body Parameters |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/eco/account/:userId` | Get full user account ledger (wallet, bank, net worth, vault, credit score). | None |
+| `GET` | `/api/eco/cards/debit/:userId` | Returns rendered PNG buffer of user's holographic debit card. | `?bankName=...` |
+| `GET` | `/api/eco/market/overview` | Returns live prices and 24h metrics for all stocks and crypto. | None |
+| `GET` | `/api/eco/market/chart/:symbol` | Returns rendered PNG sparkline / candlestick chart buffer. | None |
+| `GET` | `/api/eco/leaderboard` | Returns top accounts ranked by net worth, wallet, or bank. | `?sortBy=netWorth&limit=10` |
+| `GET` | `/api/eco/vault/:userId` | Returns current bank vault tier and upgrade pricing. | None |
+| `GET` | `/api/eco/loans/:userId` | Returns FICO credit score, active debt, and loan offers. | None |
+| `GET` | `/api/eco/bills/:userId` | Returns pending municipal utility bills and wealth taxes. | None |
+| `POST` | `/api/eco/action/transfer` | Execute peer-to-peer money transfer. | `{ toUserId, amount }` |
+| `POST` | `/api/eco/action/gamble` | Place bets on coinflip, slots, dice, or roulette. | `{ game, amount, choice }` |
+| `POST` | `/api/eco/action/trade-stock` | Execute stock/crypto buy or sell orders. | `{ symbol, shares, action }` |
+
+---
+
+## 🔊 Scoped Audio Cues Dispatched to Dashboard
+
+The bridge dispatches audio cues to web dashboards when financial events take place:
+
+| Sound Key | Trigger Event | Target Audience |
+| :--- | :--- | :--- |
+| `coin_drop` | Cash earned from work, beg, crime, or daily claims. | Specific User |
+| `cash_register` | Shop item purchases and bill settlements. | Specific User |
+| `jackpot` | Slot machine 50x Mega Jackpots. | All Online Users |
+| `alarm` | Bank robbery attempts and syndicate heists. | Specific / Target |
+| `upgrade_ding` | Bank vault tier upgrades and job promotions. | Specific User |
+
+---
+
+## 💻 Web Dashboard Example (`@m3rcena/bridge/client`)
+
+```typescript
+import { createBridgeClient } from "@m3rcena/bridge/client";
+
+const client = createBridgeClient({
+  url: "ws://localhost:3001/bridge",
+  userId: "web_admin_1",
+});
+
+// Listen for audio cues
+client.onAudioCue((cue) => {
+  if (cue.soundKey === "coin_drop") {
+    new Audio("/sounds/coin.mp3").play();
+  }
+});
+
+// Listen for real-time economy events
+client.onAction((action) => {
+  if (action.module === "eco") {
+    console.log(`Financial event: ${action.action} by ${action.playerId}`);
+  }
+});
+```

@@ -1,12 +1,12 @@
-# 🏗️ Architecture & Storage Adapters
+# 🏗️ Architecture & Database Storage Handlers
 
-This document details the internal design, ledger system, storage adapters, and event lifecycle of **`@m3rcena/eco`**.
+This document details the internal system architecture, data models, persistence layers, and database migration tables for **`@m3rcena/eco`**.
 
 ---
 
 ## 🏛️ System Architecture
 
-`@m3rcena/eco` is structured into decoupled domain modules managed by the master orchestrator, `EcoManager`:
+`@m3rcena/eco` is structured into decoupled financial domain modules orchestrated by `EcoManager`. All managers share the unified `EcoStorageAdapter` persistence layer, guaranteeing transactional consistency across all operations.
 
 ```text
  ┌─────────────────────────────────────────────────────────────┐
@@ -27,66 +27,78 @@ This document details the internal design, ledger system, storage adapters, and 
                                 │
                                 ▼
  ┌─────────────────────────────────────────────────────────────┐
- │               Pluggable Storage Layer (EcoStorage)          │
- │   • MemoryAdapter  • JsonFileAdapter  • SQLite / MongoDB    │
+ │                     EcoDatabaseHandler                      │
+ │    • SQLite (node:sqlite)  • Prisma ORM  • JSON  • Memory   │
  └─────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## ⚙️ `EcoManager` Options Reference
+## ⚙️ `EcoManagerOptions` Reference
 
 ```typescript
 import { EcoManager } from "@m3rcena/eco";
 
 const eco = new EcoManager({
   currencySymbol: "🪙",
-  startingBalance: 1000,
-  startingBankBalance: 0,
-  taxRatePercent: 5,
-  taxIntervalHours: 24,
-  billIntervalHours: 48,
-  interestIntervalHours: 24,
-  maxWalletCap: 10_000_000,
-  storage: myCustomStorageAdapter,
+  currencyName: "Coins",
+  embedColor: "#F1C40F",
+  defaultWalletBalance: 500,
+  defaultBankCapacity: 10000,
+  bankInterestRate: 0.01,
+  transactionFeePercentage: 0.02,
+  database: "sqlite",
+  notifyUpdates: true,
 });
 ```
 
 | Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `currencySymbol` | `string` | `"🪙"` | Display symbol for the primary currency. |
-| `startingBalance` | `number` | `500` | Initial cash given to new players. |
-| `startingBankBalance` | `number` | `0` | Initial balance deposited into standard checking account. |
-| `taxRatePercent` | `number` | `5` | Baseline municipal tax rate. |
-| `taxIntervalHours` | `number` | `24` | Frequency of tax assessment in hours. |
-| `billIntervalHours` | `number` | `48` | Frequency of utility bill generation in hours. |
-| `interestIntervalHours`| `number` | `24` | Frequency of compound vault interest payouts. |
-| `maxWalletCap` | `number` | `Infinity` | Maximum cash allowed in physical wallet before forcing vault deposit. |
-| `storage` | `EcoStorage` | `MemoryAdapter`| Persistence layer adapter. |
+| `currencyName` | `string` | `"Coins"` | Currency name used in descriptions and ledger statements. |
+| `embedColor` | `any` | `0x5865f2` | Primary embed accent color (Hex string or numeric code). |
+| `mode` | `"guild" \| "global"` | `"guild"` | Scoping mode for player accounts and leaderboards. |
+| `defaultWalletBalance` | `number` | `500` | Initial pocket cash given to new player accounts. |
+| `defaultBankCapacity` | `number` | `10000` | Starting maximum bank deposit ceiling. |
+| `bankInterestRate` | `number` | `0.01` | Daily interest multiplier on bank holdings (1%). |
+| `transactionFeePercentage` | `number` | `0` | Percentage fee charged on peer-to-peer transfers (e.g. `0.02` for 2%). |
+| `database` | `EcoDatabaseConfig` | `"memory"` | Database storage mode: `"sqlite"`, `"prisma"`, `"json"`, or configuration object. |
+| `storage` | `EcoStorageAdapter` | `MemoryEcoStorage` | Custom persistent storage adapter instance. |
+| `bridge` | `M3rcenaBridge` | `undefined` | Active `@m3rcena/bridge` instance for dashboard synchronization. |
+| `notifyUpdates` | `boolean` | `true` | Log styled update notification box in terminal on startup. |
+| `stockMarketTickIntervalMs` | `number` | `60000` | Milliseconds between simulated stock price fluctuations. |
+| `initialStocks` | `StockConfig[]` | `DEFAULT_STOCKS` | Initial stock & crypto asset list. |
+| `initialHeistTargets` | `HeistTarget[]` | `DEFAULT_HEIST_TARGETS` | Target vault parameters for multiplayer syndicate robberies. |
+| `initialPets` | `PetConfig[]` | `DEFAULT_PETS` | Companion pet catalog. |
+| `cooldowns` | `object` | *See below* | Cooldown overrides for daily, work, beg, crime, and rob. |
 
 ---
 
-## 💾 Pluggable Storage Adapters
+## 💾 Database Handlers & Storage Architecture
 
-All player ledgers, loans, vault records, stock portfolios, and items are managed via the `EcoStorage` interface:
+`@m3rcena/eco` offers complete flexibility for persistence:
 
 ```typescript
-export interface EcoStorage {
-  getUser(userId: string): Promise<EcoUserData | null>;
-  setUser(userId: string, data: EcoUserData): Promise<void>;
-  updateUser(userId: string, patch: Partial<EcoUserData>): Promise<EcoUserData>;
-  getAllUsers(): Promise<EcoUserData[]>;
-  deleteUser(userId: string): Promise<boolean>;
-}
+export type EcoDatabaseConfig =
+  | "sqlite"
+  | "memory"
+  | "json"
+  | { type: "sqlite"; path?: string }
+  | { type: "prisma"; client: any; model?: string; autoMigrate?: boolean }
+  | { type: "json"; path?: string }
+  | { type: "memory" };
 ```
 
+---
+
 ### 1. Built-in Native SQLite (`node:sqlite`) (Zero-Dependency)
-Node.js 22+ native SQLite engine with WAL mode and indexing:
+Node.js 22+ native SQLite with WAL mode, indices, and transactional queries:
+
 ```typescript
 import { EcoManager } from "@m3rcena/eco";
 
 const eco = new EcoManager({
-  database: "sqlite", // Creates ./eco.sqlite automatically
+  database: "sqlite", // Automatically creates ./eco.sqlite with tables & indexes
   // Or with custom path:
   database: {
     type: "sqlite",
@@ -95,8 +107,11 @@ const eco = new EcoManager({
 });
 ```
 
+---
+
 ### 2. Built-in Prisma ORM Integration (`PrismaEcoStorage`)
-Pass your existing `PrismaClient` instance. If your database hasn't compiled models yet, `@m3rcena/eco` automatically creates the tables and executes queries seamlessly:
+Pass your existing `PrismaClient` instance. If your database hasn't compiled models yet, `@m3rcena/eco` automatically runs DDL creation and executes queries seamlessly:
+
 ```typescript
 import { PrismaClient } from "@prisma/client";
 import { EcoManager, applyPrismaEcoModel } from "@m3rcena/eco";
@@ -110,12 +125,18 @@ const eco = new EcoManager({
   database: {
     type: "prisma",
     client: prisma,
-    autoMigrate: true, // Auto-creates table if not already migrated
+    autoMigrate: true, // Auto-creates table if missing
   },
 });
 ```
 
-#### Prisma Schema Snippet:
+---
+
+### 3. Manual Prisma Migration Tables
+
+If you prefer to run manual migrations or manage schemas with `prisma migrate`, use the definitions below:
+
+#### Prisma Schema (`schema.prisma`):
 ```prisma
 model EcoAccount {
   userId    String
@@ -123,65 +144,109 @@ model EcoAccount {
   wallet    Float    @default(0)
   bank      Float    @default(0)
   level     Int      @default(1)
-  data      String   // Complete JSON payload of account state
+  data      String   // Complete JSON payload of account state (inventory, businesses, etc.)
   updatedAt DateTime @updatedAt
 
   @@id([userId, guildId])
   @@index([guildId])
+  @@index([wallet, bank])
 }
 ```
 
-### 3. Built-in `JsonEcoStorage`
-Persists state safely to disk in a human-readable JSON database with atomic writes:
-```typescript
-import { EcoManager, JsonEcoStorage } from "@m3rcena/eco";
+#### PostgreSQL DDL SQL:
+```sql
+CREATE TABLE IF NOT EXISTS "EcoAccount" (
+  "userId" VARCHAR(191) NOT NULL,
+  "guildId" VARCHAR(191) NOT NULL DEFAULT '',
+  "wallet" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "bank" DOUBLE PRECISION NOT NULL DEFAULT 0,
+  "level" INTEGER NOT NULL DEFAULT 1,
+  "data" TEXT NOT NULL,
+  "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("userId", "guildId")
+);
 
-const eco = new EcoManager({
-  database: "json", // or storage: new JsonEcoStorage("./data/economy.json")
-});
+CREATE INDEX IF NOT EXISTS idx_eco_guild ON "EcoAccount" ("guildId");
+CREATE INDEX IF NOT EXISTS idx_eco_networth ON "EcoAccount" ("wallet", "bank");
 ```
 
-### 4. Custom Database Adapter (PostgreSQL, MongoDB)
-Implement `EcoStorageAdapter` with your preferred database:
-```typescript
-import { EcoStorageAdapter, UserAccount } from "@m3rcena/eco";
+#### MySQL DDL SQL:
+```sql
+CREATE TABLE IF NOT EXISTS `EcoAccount` (
+  `userId` VARCHAR(191) NOT NULL,
+  `guildId` VARCHAR(191) NOT NULL DEFAULT '',
+  `wallet` DOUBLE NOT NULL DEFAULT 0,
+  `bank` DOUBLE NOT NULL DEFAULT 0,
+  `level` INT NOT NULL DEFAULT 1,
+  `data` LONGTEXT NOT NULL,
+  `updatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`userId`, `guildId`),
+  INDEX idx_eco_guild (`guildId`),
+  INDEX idx_eco_networth (`wallet`, `bank`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
 
-export class CustomMongoStorage implements EcoStorageAdapter {
-  async getAccount(userId: string, guildId?: string): Promise<UserAccount | null> { /* ... */ }
-  async saveAccount(account: UserAccount): Promise<void> { /* ... */ }
-  async getTopAccounts(sortBy: "netWorth" | "wallet" | "bank" | "level", limit?: number, guildId?: string): Promise<UserAccount[]> { /* ... */ }
-  async getAllAccounts(guildId?: string): Promise<UserAccount[]> { /* ... */ }
-}
+#### SQLite DDL SQL:
+```sql
+CREATE TABLE IF NOT EXISTS eco_accounts (
+  user_id TEXT NOT NULL,
+  guild_id TEXT NOT NULL DEFAULT '',
+  wallet REAL NOT NULL DEFAULT 0,
+  bank REAL NOT NULL DEFAULT 0,
+  level INTEGER NOT NULL DEFAULT 1,
+  data TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, guild_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_eco_guild ON eco_accounts (guild_id);
+CREATE INDEX IF NOT EXISTS idx_eco_networth ON eco_accounts (wallet + bank DESC);
 ```
 
 ---
 
-## 📡 Lifecycle Events
+### 4. Built-in `JsonEcoStorage`
+Persists state safely to disk in a human-readable JSON database with atomic writes:
+```typescript
+import { EcoManager } from "@m3rcena/eco";
 
-`EcoManager` is an `EventEmitter` providing strongly typed hooks into every economic transaction:
+const eco = new EcoManager({
+  database: "json", // Defaults to ./eco-data.json
+  // Or:
+  database: {
+    type: "json",
+    path: "./data/economy.json",
+  },
+});
+```
+
+---
+
+### 5. Custom Database Adapters (`EcoStorageAdapter`)
+Implement the `EcoStorageAdapter` interface for MongoDB, DynamoDB, or Redis:
 
 ```typescript
-// Balance changes
-eco.on("balanceChange", (event) => {
-  console.log(`User ${event.userId}: ${event.type} ${event.amount} ${eco.options.currencySymbol}`);
-});
+import { EcoStorageAdapter, UserAccount } from "@m3rcena/eco";
 
-// Vault upgrades
-eco.on("vaultUpgrade", (event) => {
-  console.log(`User ${event.userId} upgraded vault to Tier ${event.newTier}!`);
-});
+export class CustomMongoStorage implements EcoStorageAdapter {
+  async getAccount(userId: string, guildId?: string): Promise<UserAccount | null> {
+    // Return UserAccount or null
+  }
 
-// Loan approvals & defaults
-eco.on("loanApproved", (loan) => {
-  console.log(`Loan #${loan.id} approved for ${loan.userId}: $${loan.principal}`);
-});
+  async saveAccount(account: UserAccount): Promise<void> {
+    // Persist account
+  }
 
-eco.on("loanDefaulted", (event) => {
-  console.warn(`DEBT ALERT: User ${event.userId} defaulted on loan #${event.loanId}! Garnish wages.`);
-});
+  async getTopAccounts(
+    sortBy: "netWorth" | "wallet" | "bank" | "level",
+    limit?: number,
+    guildId?: string
+  ): Promise<UserAccount[]> {
+    // Return sorted accounts
+  }
 
-// Tax assessments
-eco.on("taxCollected", (event) => {
-  console.log(`Tax revenue collected: $${event.taxPaid} from user ${event.userId}`);
-});
+  async getAllAccounts(guildId?: string): Promise<UserAccount[]> {
+    // Return all accounts
+  }
+}
 ```

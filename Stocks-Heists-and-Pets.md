@@ -1,121 +1,151 @@
-# 📈 Stocks, Syndicate Heists, Pets & Crates
+# 📈 Stocks, Syndicate Heists, Pets & Mystery Crates
 
-This guide details high-engagement advanced modules in **`@m3rcena/eco`**: the simulated stock market, multiplayer bank heists, companion pets, and mystery loot crates.
-
----
-
-## 📈 1. Simulated Stock Market & Candlestick Charts
-
-`@m3rcena/eco` features an algorithmic simulated stock exchange driven by a mathematical market maker with realistic momentum, volatility, and bull/bear market cycles.
-
-### Default Market Tickers
-
-| Ticker | Sector | Volatility | Base Price |
-| :--- | :--- | :---: | :---: |
-| **`APEX`** | Big Tech | Moderate | $250.00 |
-| **`GLD`** | Commodities & Gold | Very Low | $1,800.00 |
-| **`BYTE`** | Decentralized Crypto | Extreme | $45.00 |
-| **`TITN`** | Industrial & Heavy Machinery | Low | $120.00 |
-| **`NOVA`** | Aerospace Defense | High | $380.00 |
-
-### Buying & Selling Stocks
-```typescript
-// Buy 10 shares of APEX
-const order = await eco.stocks.buy(userId, "APEX", 10);
-console.log(`Bought 10 shares of APEX at $${order.executionPrice}/share. Total: $${order.totalCost}`);
-
-// Sell shares
-const sale = await eco.stocks.sell(userId, "APEX", 5);
-console.log(`Sold 5 shares! Realized Profit/Loss: $${sale.realizedPnL}`);
-```
-
-### 📊 High-Performance Candlestick Chart Generation
-Using `@napi-rs/canvas`, `@m3rcena/eco` renders 60-period candlestick PNG charts on-the-fly:
-
-```typescript
-const chartBuffer = await eco.stocks.renderChart("APEX", {
-  period: "1h",
-  candleCount: 30,
-  theme: "dark",
-});
-
-// Send PNG directly to Discord or return via REST API
-await interaction.reply({
-  files: [{ attachment: chartBuffer, name: "apex-chart.png" }],
-});
-```
+This guide details advanced gameplay systems in **`@m3rcena/eco`**: simulated stock and crypto trading, multiplayer syndicate heists, companion pets, and mystery loot unboxing.
 
 ---
 
-## 🚨 2. Syndicate Multiplayer Bank Heists
+## 📈 1. Simulated Stock & Crypto Exchange (`StockMarketManager`)
 
-A cooperative multiplayer system where up to 4 players assemble a criminal crew to rob the Federal Reserve:
+Simulates a live financial market with price fluctuations, volatility metrics, and candlestick chart rendering.
+
+### Default Assets Tracked (`DEFAULT_STOCKS`)
+- **`TECH`**: Antigravity Technologies (Base: 🪙 250.00, Volatility: Medium)
+- **`CRYP`**: Cyber Bitcoin (Base: 🪙 1,200.00, Volatility: High)
+- **`CORP`**: Apex Global Conglomerate (Base: 🪙 500.00, Volatility: Low)
+- **`AERO`**: Orbital Aerospace (Base: 🪙 750.00, Volatility: Medium)
+
+### Programmatic Methods
+```typescript
+// 1. Fetch live market prices and 24h metrics
+const stocks = eco.stocks.getStocks();
+
+// 2. Buy shares of stock
+const order = await eco.stocks.buyStock(userId, "TECH", 10);
+if (order.success) {
+  console.log(`Purchased 10 shares of TECH at 🪙 ${order.pricePerShare}!`);
+}
+
+// 3. Sell shares of stock
+const sale = await eco.stocks.sellStock(userId, "TECH", 5);
+if (sale.success) {
+  console.log(`Sold 5 shares! Realized Profit/Loss: 🪙 ${sale.realizedPnL}`);
+}
+
+// 4. Inspect user portfolio
+const portfolio = await eco.stocks.getUserPortfolio(userId);
+console.log(`Portfolio Total Valuation: 🪙 ${portfolio.totalValuation.toLocaleString()}`);
+```
+
+### Canvas Market Chart Renderer
+```typescript
+import { RenderMarketChart } from "@m3rcena/eco";
+
+const chartBuffer = await RenderMarketChart.render({
+  symbol: "TECH",
+  name: "Antigravity Technologies",
+  currentPrice: 342.50,
+  change24h: 8.4,
+  history: [310, 315, 320, 318, 330, 342.50],
+});
+```
+
+### Components V2 UI Terminal
+```typescript
+import { EcoStockMarketUI } from "@m3rcena/eco";
+
+new EcoStockMarketUI(eco, { context: interaction }).start();
+```
+
+---
+
+## 🦹 2. Multiplayer Syndicate Heists (`HeistManager`)
+
+Assemble a syndicate crew of up to 4 players to rob high-security bank vaults.
 
 ### Crew Roles
-* 🧠 **The Mastermind**: Coordinates escape routes and hacks security cameras.
-* 💻 **The Hacker**: Disables lasers and cracks electronic vault time-locks.
-* 🔫 **The Muscle**: Repels armed security guards and holds hostages.
-* 🚗 **The Getaway Driver**: Minimizes police heat and secures the final escape.
+- **Hacker**: Disables security lasers and firewall protocols.
+- **Muscle**: Subdues bank guards and security patrols.
+- **Driver**: Accelerates getaway speeds and lowers arrest probability.
+- **Infiltrator**: Cracks vault lock combinations.
 
-### Initiating a Heist
+### Vault Targets (`DEFAULT_HEIST_TARGETS`)
+1. **🏦 Local Credit Union**: Easy (🪙 50,000 Loot)
+2. **🏛️ Central Federal Reserve**: Hard (🪙 250,000 Loot)
+3. **🌐 Global Cyber Vault**: Insane (🪙 1,000,000 Loot)
+
+### Programmatic Methods
 ```typescript
-// Create heist lobby
-const heist = await eco.heists.createLobby({
-  leaderId: userId,
-  targetVault: "Federal Reserve",
-  approach: "stealth", // or "loud"
-});
+// 1. Create a heist recruitment lobby
+const lobby = await eco.heist.createLobby(interaction.user.id, interaction.user.username, "federal_reserve");
 
-// Crew members join
-await eco.heists.joinLobby(heist.id, friendId, "Hacker");
+// 2. Crew members join with specialized roles
+eco.heist.joinLobby(lobby.session!.id, friendId, "FriendUsername", "Hacker");
 
-// Execute heist
-const result = await eco.heists.execute(heist.id);
-
-if (result.success) {
-  console.log(`🎉 HEIST SUCCESS! Total take: $${result.totalLoot}`);
-  console.log(`Each member received: $${result.sharePerMember}`);
+// 3. Execute the heist
+const outcome = await eco.heist.executeHeist(lobby.session!.id);
+if (outcome.success) {
+  console.log(`HEIST SUCCESSFUL! Total Loot: 🪙 ${outcome.totalLoot.toLocaleString()} split among ${outcome.payouts.length} crew members!`);
 } else {
-  console.log(`🚨 BUSTED! The crew was arrested by SWAT. Bail cost: $${result.bailCost}`);
+  console.log(`BUSTED! Crew arrested. Required bail: 🪙 ${outcome.bailAmount}`);
 }
 ```
 
----
-
-## 🐾 3. Companion Pets & Passive Buffs
-
-Players can adopt, feed, and level up companion pets that confer active statistical benefits to their owner:
-
-### Pet Species & Buffs
-
-| Pet | Species | Active Buff |
-| :--- | :--- | :--- |
-| 🐺 **Ghost Wolf** | Beast | +15% protection against incoming muggings. |
-| 🦅 **Cyber Falcon** | Tech | +10% wage bonus on all career work shifts. |
-| 🐉 **Golden Wyrm** | Mythic | +5% luck boost across all Casino games. |
-| 🐱 **Lucky Neko** | Familiar | Decreases municipal tax rate by 1.5%. |
-
-### Leveling Up Pets
+### Components V2 UI Lobby
 ```typescript
-// Feed pet
-await eco.pets.feed(userId, petId);
+import { EcoHeistUI } from "@m3rcena/eco";
 
-// Check current stats
-const pet = await eco.pets.getPet(userId, petId);
-console.log(`${pet.name} (Lvl ${pet.level}) - Happiness: ${pet.happiness}%`);
+new EcoHeistUI(eco, { context: interaction }).start();
 ```
 
 ---
 
-## 📦 4. Mystery Loot Crates
+## 🐾 3. Companion Pets & Foraging (`PetManager`)
 
-Provide exciting randomized reward loops:
+Adopt pets, feed them, level up companion loyalty, and dispatch them on timed expeditions for passive foraging loot:
 
+### Available Pets (`DEFAULT_PETS`)
+- 🐕 **Golden Retriever**: Companion loyalist.
+- 🐈 **Cyber Cat**: Agile scavenger.
+- 🐉 **Shadow Dragon**: Rare mythical companion.
+- 🦅 **Robo Falcon**: High-altitude forager.
+
+### Programmatic Methods
 ```typescript
-// Open a Legendary Loot Crate
-const unboxing = await eco.crates.open(userId, "legendary_crate");
+// 1. Adopt a companion pet
+await eco.pets.adoptPet(userId, "golden_retriever", "Buddy");
 
-console.log(`🎁 Unboxed: ${unboxing.reward.name} (${unboxing.reward.rarity})!`);
-if (unboxing.reward.cash) console.log(`Cash payout: $${unboxing.reward.cash}`);
-if (unboxing.reward.item) console.log(`Item granted: ${unboxing.reward.item.id}`);
+// 2. Feed companion pet (restores hunger and awards XP)
+await eco.pets.feedPet(userId, "golden_retriever");
+
+// 3. Dispatch on a 2-hour foraging expedition
+await eco.pets.sendExpedition(userId, "golden_retriever", 2);
+
+// 4. Claim expedition foraging rewards upon completion
+const reward = await eco.pets.claimExpedition(userId, "golden_retriever");
+console.log(`Pet returned with 🪙 ${reward.reward?.coins} and items!`);
+```
+
+---
+
+## 🎁 4. Mystery Loot Crates (`CrateManager`)
+
+Unbox mystery crates with animated reveals and rare item rewards:
+
+### Crate Tiers
+- **Common Crate**: 🪙 1,500 (Small coins + Common consumables)
+- **Rare Crate**: 🪙 5,000 (Coins + XP + Tools)
+- **Epic Crate**: 🪙 25,000 (Large payouts + Swiss Keys)
+- **Legendary Crate**: 🪙 100,000 (Huge jackpots + Permanent multipliers)
+
+### Programmatic Methods
+```typescript
+const unboxing = await eco.crates.openCrate(userId, "rare");
+console.log(`Unboxed 🪙 ${unboxing.coins.toLocaleString()} and +${unboxing.xp} XP!`);
+```
+
+### Components V2 UI Unboxing
+```typescript
+import { EcoCrateUI } from "@m3rcena/eco";
+
+new EcoCrateUI(eco, { context: interaction }).start();
 ```

@@ -8,17 +8,19 @@ Welcome to the official documentation for **`@m3rcena/eco`** — the ultimate en
 
 `@m3rcena/eco` brings real-world macroeconomic mechanics to Discord bots. Instead of a trivial wallet/bank counter, `@m3rcena/eco` provides a comprehensive financial ecosystem:
 
-* 🏦 **Advanced Banking & Vaults**: 6 upgradeable vault tiers with daily compound interest and FDIC-style insurance caps.
+* 🏦 **Advanced Banking & Vaults**: 7 upgradeable vault tiers with daily compound interest and robbery protection.
 * 💳 **FICO Credit Scoring (300–850)**: Mathematical credit algorithm evaluating loan repayment history, credit utilization, and debt defaults.
-* 📜 **Collateralized Bank Loans**: 4 borrowing tiers with dynamic interest rates, payment schedules, and debt collection consequences (wage garnishment, asset repossession).
+* 📜 **Collateralized Bank Loans**: 4 borrowing tiers with dynamic interest rates, payment schedules, and debt collection consequences.
 * ⚡ **Municipal Utility Bills**: Realistic electricity, water, and property maintenance bills generated dynamically.
-* 🏛️ **Progressive Wealth Taxes**: Progressive tax brackets (2%–8%) with high-stakes Swiss offshore tax evasion mechanics and IRS audits.
-* 💼 **Dynamic Career Tracks**: 7 professional tiers, work shifts, promotion criteria, and hourly wage scaling.
+* 🏛️ **Progressive Wealth Taxes**: Progressive tax brackets (2%–8%) with high-stakes tax evasion mechanics and audits.
+* 💼 **Dynamic Career Tracks**: 10 professional tiers, work shifts, promotion criteria, and hourly wage scaling.
 * 🏬 **Backpack Inventory & Enterprises**: Dynamic item store, inventory management, and passive income businesses.
 * 🎰 **Next-Gen Casino Suite**: Discord Components V2 interactive Blackjack, Slots, Roulette, Crash, Coinflip, and Dice.
 * 📈 **Simulated Stock Market**: Live market simulator with bull/bear cycles and Rust-powered (`@napi-rs/canvas`) candlestick charts.
-* 🚨 **Syndicate Multiplayer Heists**: Cooperative crew-based bank robberies with roles (Hacker, Driver, Muscle) and police heat.
+* 🚨 **Syndicate Multiplayer Heists**: Cooperative crew-based bank robberies with roles (Hacker, Driver, Muscle, Infiltrator).
+* 🐾 **Companion Pets & Foraging**: Adopt pets, level loyalty, feed them, and send on foraging expeditions.
 * 🌉 **First-Class Bridge Integration**: Native `EcoBridgeRouter` connects seamlessly with `@m3rcena/bridge` for web dashboards.
+* 💾 **Native SQLite & Prisma Handlers**: Built-in zero-config local SQLite (`node:sqlite`) and auto-migrating Prisma ORM storage.
 
 ---
 
@@ -26,31 +28,24 @@ Welcome to the official documentation for **`@m3rcena/eco`** — the ultimate en
 
 | Guide | Description |
 | :--- | :--- |
-| 🏦 **[Real Economy & Banking](Real-Economy)** | Vault tiers, compound interest, credit score calculation, loans, bills, taxes, and Swiss evasion. |
+| 🏗️ **[Architecture & Database Handlers](Architecture)** | SQLite, Prisma auto-migration, SQL table definitions, options, and storage adapters. |
+| 🏦 **[Real Economy & Banking](Real-Economy)** | Vault tiers, compound interest, credit score calculation, loans, bills, taxes, and audits. |
 | 💼 **[Careers, Shop & Businesses](Careers-and-Shop)** | Work shifts, promotions, backpack items, inventory trading, and passive income enterprises. |
 | 🎰 **[Next-Gen Casino Suite](Casino-Suite)** | Discord Components V2 Blackjack, Roulette, Slots, Crash, Coinflip, and Dice. |
 | 📈 **[Stocks, Heists & Pets](Stocks-Heists-and-Pets)** | Simulated stock exchange, candlestick chart generator, multiplayer bank heists, pets, and crates. |
 | 🌉 **[Dashboard Bridge Integration](Bridge-Integration)** | Connecting `@m3rcena/eco` to `@m3rcena/bridge` and web dashboards. |
-| 🏗️ **[Architecture & Storage](Architecture)** | `EcoManager` options, storage adapters (Memory, JSON, SQLite, MongoDB), and events. |
 
 ---
 
 ## 📦 Installation
 
 ```bash
-# npm
-npm install @m3rcena/eco
-
-# pnpm
-pnpm add @m3rcena/eco
-
-# yarn
-yarn add @m3rcena/eco
+npm install @m3rcena/eco @m3rcena/bridge discord.js
 ```
 
 ### System Requirements
 * **Node.js**: `>= 22.0.0`
-* **Discord.js**: `^14.16.0`
+* **Discord.js**: `^14.0.0`
 * **TypeScript**: `>= 5.0`
 
 ---
@@ -59,39 +54,39 @@ yarn add @m3rcena/eco
 
 ```typescript
 import { Client, GatewayIntentBits } from "discord.js";
-import { EcoManager } from "@m3rcena/eco";
+import { EcoManager, EcoProfileUI, EcoShopUI } from "@m3rcena/eco";
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
 });
 
-// 1. Initialize Eco Manager
+// 1. Initialize Eco Manager with zero-config SQLite
 export const eco = new EcoManager({
   currencySymbol: "🪙",
-  startingBalance: 1000,
-  taxRatePercent: 5,
+  currencyName: "Coins",
+  embedColor: "#F1C40F",
+  database: "sqlite", // Automatically creates ./eco.sqlite with tables & indexes
 });
 
-// 2. Slash Command Example: Check Balance & Vault
-client.on("interactionCreate", async (interaction) => {
-  if (!interaction.isChatInputCommand()) return;
+// 2. Slash Command / Message Example
+client.on("messageCreate", async (message) => {
+  if (message.author.bot) return;
 
-  if (interaction.commandName === "profile") {
-    // Render native Components V2 container
-    await eco.ui.renderProfile(interaction, interaction.user.id);
+  if (message.content === "!profile") {
+    // Render native Components V2 profile passport
+    return new EcoProfileUI(eco, { context: message }).start();
   }
 
-  if (interaction.commandName === "work") {
-    const shift = await eco.careers.work(interaction.user.id);
-    await interaction.reply({
-      content: `💼 You completed your shift as **${shift.jobTitle}** and earned **${shift.earned} 🪙**!`,
-    });
+  if (message.content === "!work") {
+    const shift = await eco.work(message.author.id, message.guildId ?? undefined);
+    if (!shift.success) return message.reply("⏳ On cooldown!");
+    return message.reply(`💼 Completed shift as **${shift.jobTitle}** and earned **🪙 ${shift.earned.toLocaleString()}**! (+${shift.xp} XP)`);
+  }
+
+  if (message.content === "!shop") {
+    return new EcoShopUI(eco, { context: message }).start();
   }
 });
 
 client.login(process.env.DISCORD_TOKEN);
 ```
-
----
-
-*Need help? Check out our [Real Economy Guide](Real-Economy) or explore the [Bridge Integration Guide](Bridge-Integration).*

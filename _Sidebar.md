@@ -1,7 +1,7 @@
 ### 🪙 @m3rcena/eco Wiki
 
 * **[Home](Home)**
-* **[Architecture & Storage](Architecture)**
+* **[Architecture & Database Handlers](Architecture)**
 * **[Real Economy: Vaults, Loans, Bills & Taxes](Real-Economy)**
 * **[Careers, Shop & Businesses](Careers-and-Shop)**
 * **[Casino & Gambling Suite](Casino-Suite)**

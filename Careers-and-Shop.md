@@ -1,104 +1,120 @@
-# 💼 Careers, Shop, Backpack & Enterprises
+# 💼 Careers, Shop, Inventory & Business Enterprises
 
-This guide covers progression systems in **`@m3rcena/eco`**: employment careers, the dynamic marketplace, backpack inventory, and passive income businesses.
+This guide covers progression systems in **`@m3rcena/eco`**: employment careers, the interactive shop, player inventory, and passive income businesses.
 
 ---
 
-## 👔 1. Dynamic Career Tracks
+## 👔 1. Career Ladder & Employment (`CareerManager`)
 
-Players can climb corporate ladders from unpaid interns to Fortune 500 CEOs.
+Players can climb a 10-tier corporate career ladder from Janitor to Hedge Fund Managing Director.
 
-### Career Levels & Compensation
+### Career Ladder (`DEFAULT_JOBS`)
 
-| Tier | Title | Base Hourly Wage | Shift Cooldown | Promotion Requirements |
-| :---: | :--- | :---: | :---: | :--- |
-| **1** | ☕ Corporate Intern | $50 | 30 mins | 0 shifts |
-| **2** | 💻 Junior Associate | $150 | 45 mins | 10 completed shifts |
-| **3** | 📊 Senior Specialist | $350 | 60 mins | 25 shifts + College Degree item |
-| **4** | 🎯 Department Lead | $800 | 90 mins | 50 shifts + Credit Score $\ge$ 650 |
-| **5** | 👔 Managing Director | $1,800 | 2 hours | 100 shifts + Business Enterprise |
-| **6** | 💎 Executive Vice President | $4,500 | 3 hours | 200 shifts + Credit Score $\ge$ 750 |
-| **7** | 👑 Chief Executive Officer (CEO) | $12,000 | 4 hours | 500 shifts + $5M Net Worth |
+| Tier | Job Title | Base Salary | Required Level | Required Shifts for Promotion |
+| :---: | :--- | :---: | :---: | :---: |
+| 1 | 🧹 Janitor | 🪙 150 | Lv 1 | 5 Shifts |
+| 2 | ☕ Barista | 🪙 350 | Lv 2 | 10 Shifts |
+| 3 | 📦 Delivery Courier | 🪙 650 | Lv 4 | 15 Shifts |
+| 4 | 💻 Junior Software Dev | 🪙 1,200 | Lv 7 | 20 Shifts |
+| 5 | 🔐 Cyber Security Analyst | 🪙 2,400 | Lv 12 | 25 Shifts |
+| 6 | 📈 Wall Street Broker | 🪙 4,800 | Lv 18 | 30 Shifts |
+| 7 | 🚀 Aerospace Engineer | 🪙 9,500 | Lv 25 | 35 Shifts |
+| 8 | ⚖️ Corporate Law Partner | 🪙 18,000 | Lv 35 | 40 Shifts |
+| 9 | 🏥 Chief Medical Officer | 🪙 35,000 | Lv 50 | 50 Shifts |
+| 10 | 👑 Hedge Fund Managing Dir | 🪙 75,000 | Lv 75 | Max Tier |
 
-### Working a Shift
+### Programmatic Methods
 ```typescript
-const shift = await eco.careers.work(userId);
+// 1. List all available positions
+const jobs = eco.careers.getJobs();
 
-console.log(`Worked shift as ${shift.jobTitle}!`);
-console.log(`Earned: $${shift.basePay} + $${shift.bonusPay} bonus = $${shift.totalEarned}`);
-```
+// 2. Apply for a position
+const app = await eco.careers.apply(userId, "junior_dev");
+if (app.success) {
+  console.log(`Hired as ${app.career?.title}! Starting salary: 🪙 ${app.career?.salary.toLocaleString()}`);
+}
 
-### Applying for Promotion
-```typescript
-const promo = await eco.careers.promote(userId);
-if (promo.success) {
-  console.log(`Congratulations! Promoted to ${promo.newTitle}!`);
-} else {
-  console.log(`Promotion denied: ${promo.reason}`);
+// 3. Work a shift
+const shift = await eco.work(userId);
+if (shift.success) {
+  console.log(`Completed shift! Earned 🪙 ${shift.earned.toLocaleString()} and +${shift.xp} XP.`);
 }
 ```
 
 ---
 
-## 🏬 2. Dynamic Shop & Backpack Inventory
+## 🏬 2. Dynamic Shop & Inventory Buffs (`ShopManager`)
 
-`@m3rcena/eco` includes an extensible item catalog supporting custom items, rarities, durability, and active buffs.
+Full item marketplace with active buffs and permanent upgrades.
 
-### Pre-Configured Item Catalog
+### Default Item Catalog (`DEFAULT_SHOP_ITEMS`)
 
-| Item | Rarity | Price | Effect |
-| :--- | :--- | :---: | :--- |
-| ☕ **Espresso Shot** | Common | $25 | Halves current work shift cooldown. |
-| 🎓 **College Degree** | Rare | $10,000 | Unlocks Senior Specialist promotion track. |
-| 🛡️ **Kevlar Armor** | Epic | $25,000 | 50% chance to repel incoming robbery/mugging. |
-| 🔑 **Vault Lockbox** | Rare | $15,000 | Grants 1 additional inventory slot. |
-| 🍀 **Lucky Clover** | Epic | $50,000 | Boosts casino win rate by +5% for 1 hour. |
-| 🪪 **Swiss Passport** | Legendary | $250,000 | Decreases IRS audit chance on offshore accounts by 40%. |
+| ID | Item Name | Price | Category | Gameplay Effect |
+| :--- | :--- | :---: | :---: | :--- |
+| `padlock` | 🔒 Titanium Padlock | 🪙 2,500 | Defense | Blocks 1 robbery attempt; breaks upon shielding funds. |
+| `energy_drink` | ⚡ Cyber Energy Drink | 🪙 800 | Consumable | Instantly clears your active work shift cooldown. |
+| `lucky_clover` | 🍀 Four-Leaf Clover | 🪙 3,500 | Consumable | Grants +15% casino winning probability for 1 hour. |
+| `swiss_key` | 🗝️ Swiss Vault Key | 🪙 15,000 | Permanent | Permanently expands bank capacity by +🪙 25,000. |
+| `crypto_miner` | ⛏️ ASIC Mining Rig | 🪙 30,000 | Business | Generates passive crypto yields into your wallet. |
 
-### Purchasing & Using Items
+### Programmatic Methods
 ```typescript
-// Buy item from the shop
-const purchase = await eco.shop.buy(userId, "espresso_shot", 2);
+// 1. Browse shop catalog
+const items = eco.shop.getItems();
 
-// Inspect player backpack inventory
-const inventory = await eco.inventory.getItems(userId);
+// 2. Buy items
+const purchase = await eco.shop.buy(userId, "padlock", 2);
+if (purchase.success) {
+  console.log(`Bought ${purchase.quantity}x ${purchase.item?.name}!`);
+}
 
-// Use consumable item
-const usage = await eco.inventory.useItem(userId, "espresso_shot");
-console.log(usage.message); // "Espresso consumed! Work cooldown halved."
+// 3. Inspect player inventory
+const inventory = await eco.shop.getInventory(userId);
+
+// 4. Use consumable item
+const usage = await eco.shop.use(userId, "energy_drink");
+if (usage.success) {
+  console.log(`Activated ${usage.item?.name}! Cooldowns reset.`);
+}
+
+// 5. Sell items back
+await eco.shop.sell(userId, "padlock", 1);
 ```
 
-### Trading Items Between Players
+### Components V2 UI Storefront
 ```typescript
-await eco.inventory.transferItem({
-  fromUserId: "user_alice",
-  toUserId: "user_bob",
-  itemId: "lucky_clover",
-  quantity: 1,
-});
+import { EcoShopUI } from "@m3rcena/eco";
+
+new EcoShopUI(eco, { context: interaction }).start();
 ```
 
 ---
 
-## 🏢 3. Passive Income Enterprises
+## 🏢 3. Passive Business Enterprises (`BusinessManager`)
 
-Players can invest surplus capital into automated commercial businesses that generate hourly passive revenue:
+Acquire commercial enterprises, level up facilities, hire employees, and harvest passive hourly revenue.
 
-| Enterprise | Investment Cost | Hourly Revenue | Upkeep / Bill Cost | Risk Level |
-| :--- | :---: | :---: | :---: | :---: |
-| ☕ **Coffee Franchise** | $25,000 | $150 / hr | $20 / hr | Low |
-| 💻 **Software Agency** | $100,000 | $750 / hr | $120 / hr | Medium |
-| 🍸 **Nightclub & Lounge** | $350,000 | $3,000 / hr | $600 / hr | Medium-High |
-| ⛏️ **Crypto Mining Farm** | $1,200,000 | $12,500 / hr | $3,500 / hr (Power) | High |
+### Enterprise Catalog (`DEFAULT_BUSINESS_CATALOG`)
 
-### Founding an Enterprise
+| ID | Enterprise | Purchase Cost | Hourly Revenue | Base Employees |
+| :--- | :--- | :---: | :---: | :---: |
+| `kiosk` | ☕ Coffee Kiosk | 🪙 10,000 | 🪙 400 / hr | 2 Baristas |
+| `startup` | 💻 SaaS Tech Startup | 🪙 50,000 | 🪙 2,500 / hr | 5 Developers |
+| `mining_rig` | ⛏️ Bitcoin Mining Farm | 🪙 150,000 | 🪙 9,000 / hr | 3 Engineers |
+| `megacorp` | 🏢 Conglomerate Holding Corp | 🪙 1,000,000 | 🪙 75,000 / hr | 25 Executives |
+
+### Programmatic Methods
 ```typescript
-const business = await eco.businesses.found(userId, "Software Agency");
-console.log(`Enterprise founded: ${business.name}! Earning $${business.hourlyRevenue}/hr.`);
-```
+// 1. Purchase an enterprise
+const enterprise = await eco.businesses.buyBusiness(userId, "startup");
 
-### Collecting Accumulated Profits
-```typescript
-const payout = await eco.businesses.collectRevenue(userId);
-console.log(`Collected $${payout.totalCollected} in passive profits!`);
+// 2. Upgrade facility level (boosts revenue multiplier)
+await eco.businesses.upgradeBusiness(userId, "startup");
+
+// 3. Hire employees to increase production capacity
+await eco.businesses.hireEmployees(userId, "startup", 5);
+
+// 4. Collect accumulated passive revenue
+const harvest = await eco.businesses.collectRevenue(userId);
+console.log(`Collected 🪙 ${harvest.totalCollected.toLocaleString()} in passive business revenue!`);
 ```

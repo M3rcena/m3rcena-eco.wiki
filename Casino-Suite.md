@@ -1,112 +1,116 @@
-# 🎰 Next-Gen Casino & High-Stakes Gambling Suite
+# 🎰 Casino & High-Stakes Gambling Suite
 
-`@m3rcena/eco` features an integrated casino suite built on native **Discord Components V2** and decoupled headless engines.
+`@m3rcena/eco` features a complete casino suite audited for mathematical fairness and engaging visual presentation.
 
 ---
 
-## 🃏 1. Discord Components V2 Blackjack
+## 🎲 Available Casino Games
 
-A full-fledged casino Blackjack table rendered entirely with native Discord action rows, buttons, and state indicators.
+1. **Coinflip**: Fast 50/50 odds on Heads or Tails.
+2. **Dice**: High/Low prediction or exact face prediction.
+3. **Slots**: 3-reel slot machine with a 50x Mega Jackpot for Triple 7s (`7️⃣ 7️⃣ 7️⃣`).
+4. **European Roulette**: Full roulette betting: red, black, green (0), even, odd, or exact numbers.
+5. **Crash Multiplier**: Exponential multiplier curve; cash out before the curve crashes.
+6. **Blackjack Table**: Full dealer vs. player blackjack with Hit, Stand, and Double Down.
 
-### Features
-- 🂠 Standard 6-deck shoe with automated reshuffling.
-- ⚡ Actions: **Hit**, **Stand**, **Double Down**, and **Split**.
-- 🏆 Dealer hits on soft 17; Natural Blackjack pays **3:2**.
-- 🛡️ Double-down instantly doubles wager and deals exactly one card.
+---
 
-### Launching an Interactive Match
+## 🃏 1. Interactive Blackjack Table (`EcoBlackjackUI`)
+
+Interactive blackjack powered by Discord Components V2 buttons (`Hit`, `Stand`, `Double Down`).
+
 ```typescript
-client.on("interactionCreate", async (interaction) => {
-  if (interaction.commandName === "blackjack") {
-    const bet = interaction.options.getInteger("bet") || 100;
-    
-    // Launches interactive session in Discord
-    await eco.ui.renderBlackjack(interaction, interaction.user.id, bet);
-  }
-});
+import { EcoBlackjackUI } from "@m3rcena/eco";
+
+// Launch interactive blackjack session
+new EcoBlackjackUI(eco, {
+  context: interaction,
+  betAmount: 500,
+}).start();
+```
+
+### Headless Blackjack API (`CasinoManager`)
+```typescript
+// 1. Deal initial hands
+const game = await eco.casino.startBlackjackGame(userId, 1000);
+console.log(`Player: ${game.playerTotal} | Dealer Shows: ${game.dealerHand[0].value}`);
+
+// 2. Hit (Draw another card)
+const afterHit = await eco.casino.blackjackHit(game.gameId);
+
+// 3. Stand (Dealer plays out hand)
+const finalResult = await eco.casino.blackjackStand(game.gameId);
+console.log(`Outcome: ${finalResult.outcome} | Payout: 🪙 ${finalResult.payout.toLocaleString()}`);
+
+// 4. Double Down (Double bet, take exactly 1 card, and stand)
+const doubleResult = await eco.casino.blackjackDouble(game.gameId);
 ```
 
 ---
 
-## 🍒 2. High-Volatility Slots
+## 🎰 2. Slot Machine (`slots`)
 
-Classic 3-reel slot machine with animated spinning feedback and multiplier payouts.
+Spins 3 randomized reels with payouts scaled by matching symbols:
+- `7️⃣ 7️⃣ 7️⃣`: 50x Mega Jackpot
+- `💎 💎 💎`: 15x Diamond Tier
+- `🔔 🔔 🔔`: 8x Bell Tier
+- `🍒 🍒 🍒`: 4x Cherry Tier
+- Any Pair: 1.5x Return
 
-### Payout Table
-
-| Match | Combination | Multiplier |
-| :--- | :---: | :---: |
-| 🍒 Cherries | Any 2 | **2x** |
-| 🍋 Lemons | 3-of-a-kind | **5x** |
-| 🍇 Grapes | 3-of-a-kind | **10x** |
-| 🔔 Bells | 3-of-a-kind | **25x** |
-| 💎 Diamonds | 3-of-a-kind | **50x** |
-| 👑 Crown | 3-of-a-kind | **100x** |
-| 7️⃣ **Lucky Sevens** | 3-of-a-kind | **Jackpot (250x)** |
-
-### Programmatic Execution
 ```typescript
-const round = await eco.casino.playSlots(userId, 500);
+const res = await eco.slots(userId, 250);
 
-console.log(`Reels: [ ${round.reels.join(" | ")} ]`);
-if (round.won) {
-  console.log(`🎉 WON $${round.payout}! (Multiplier: ${round.multiplier}x)`);
+console.log(`Reels: [ ${res.reels.join(" | ")} ]`);
+if (res.won) {
+  console.log(`JACKPOT! Won 🪙 ${res.payout.toLocaleString()} (${res.multiplier}x multiplier)!`);
 } else {
-  console.log("Better luck next time!");
+  console.log("Better luck next spin!");
 }
 ```
 
 ---
 
-## 🎡 3. European Roulette
+## 🎡 3. European Roulette (`roulette`)
 
-Realistic roulette table with a single zero ($2.70\%$ house edge).
-
-### Supported Bet Types
-* **Red / Black**: Pays `1:1`
-* **Odd / Even**: Pays `1:1`
-* **Low (1–18) / High (19–36)**: Pays `1:1`
-* **Dozens (1–12, 13–24, 25–36)**: Pays `2:1`
-* **Columns**: Pays `2:1`
-* **Straight (Exact number 0–36)**: Pays `35:1`
+Supports standard European roulette betting options:
 
 ```typescript
-const spin = await eco.casino.playRoulette(userId, {
-  betType: "red",
-  amount: 2500,
-});
+// Color Bets (Red or Black: 2x payout | Green 0: 36x payout)
+const resColor = await eco.roulette(userId, 500, "red");
 
-console.log(`Ball landed on ${spin.winningNumber} (${spin.color})`);
-console.log(`Payout: $${spin.payout}`);
+// Parity Bets (Even or Odd: 2x payout)
+const resEven = await eco.roulette(userId, 500, "even");
+
+// Exact Number Bets (0 to 36: 36x payout)
+const resNumber = await eco.roulette(userId, 100, 17);
 ```
 
 ---
 
-## 🚀 4. Crash Multiplier Game
+## 🚀 4. Crash Multiplier (`crash`)
 
-Real-time multiplier game where players watch the multiplier climb from `1.00x` up to `100.00x+`. Cash out before the crash or lose your wager!
+Simulates exponential market growth. The player specifies a target cashout multiplier:
 
 ```typescript
-// Start a crash round
-const game = await eco.casino.startCrash(userId, 1000);
+const res = await eco.crash(userId, 200, 2.75); // Cash out at 2.75x
 
-// Cash out at 2.45x
-const cashout = await eco.casino.cashoutCrash(userId, game.id);
-console.log(`Cashed out at ${cashout.multiplier}x! Profit: $${cashout.profit}`);
+if (res.won) {
+  console.log(`Cashed out at 2.75x! The rocket crashed at ${res.crashPoint}x. Won 🪙 ${res.payout.toLocaleString()}!`);
+} else {
+  console.log(`Crashed too early at ${res.crashPoint}x! Lost 🪙 200.`);
+}
 ```
 
 ---
 
-## 🪙 5. Coinflip & Dice
-
-High-speed betting for quick stakes:
+## 🪙 5. Coinflip (`coinflip`) & Dice (`dice`)
 
 ```typescript
 // Coinflip
-const flip = await eco.casino.playCoinflip(userId, "heads", 500);
-console.log(`Result: ${flip.result}! ${flip.won ? "Won $1,000" : "Lost $500"}`);
+const flip = await eco.coinflip(userId, 500, "heads");
+console.log(`Result: ${flip.outcome} (Won: ${flip.won})`);
 
-// Dice Roll (Over/Under)
-const roll = await eco.casino.playDice(userId, { prediction: "over", target: 50, bet: 300 });
-console.log(`Rolled ${roll.diceValue}! Won: ${roll.won}`);
+// Dice (Prediction: "high" for 4-6, "low" for 1-3, or exact 1-6)
+const roll = await eco.dice(userId, 300, "high");
+console.log(`Rolled a ${roll.roll}! (Won: ${roll.won})`);
 ```
