@@ -1,5 +1,6 @@
 ### 🪙 @m3rcena/eco Wiki
 * **[Home](Home)**
+* **[Installation & Submodules](Installation-and-Setup)**
 * **[Architecture & Database Handlers](Architecture)**
 
 ---
