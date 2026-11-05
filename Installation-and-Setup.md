@@ -7,7 +7,7 @@ This page covers installation requirements, standard package managers (npm/pnpm/
 ## ⚡ System Requirements
 
 * **Node.js**: `>= 22.0.0` (LTS 22, 24, 26).
-* **Discord.js**: `^14.28.0`
+* **Discord.js**: `^14.28.1`
 * **Rust Canvas**: `@napi-rs/canvas` (Used for debit card rendering and stock candlestick sparklines)
 
 ---
